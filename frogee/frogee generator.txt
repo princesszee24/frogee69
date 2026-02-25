@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Froge Generator</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+
+<input id="username" placeholder="Enter Twitter username" />
+<button onclick="claimFroge()">Generate Froge</button>
+<p id="result"></p>
+
+<script>
+  const SUPABASE_URL = "https://nhqgalccjleffqldeecv.supabase.co";
+  const SUPABASE_ANON = ":eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5ocWdhbGNjamxlZmZxbGRlZWN2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzE4NTM3ODEsImV4cCI6MjA4NzQyOTc4MX0.sN2KJ4eACC-vYoCgnjYypKaD9EGFKM3GnYjQNZfpS_8"; // replace thi
+
+  const client = supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
+
+  async function claimFroge() {
+    const usernameInput = document.getElementById("username");
+    const result = document.getElementById("result");
+
+    const username = usernameInput.value.toLowerCase().trim();
+    if (!username) return;
+
+    const { data: existing } = await client
+      .from("froge_assignments")
+      .select("*")
+      .eq("username", username)
+      .single();
+
+    if (existing) {
+      result.innerText =
+        `${existing.display_name || username}, you already have FROGE #${existing.variant_index}`;
+      return;
+    }
+
+    const { data: twitterData, error: twitterError } =
+      await client.functions.invoke("get-twitter-user", {
+        body: { username }
+      });
+
+    if (twitterError) {
+      result.innerText = "Twitter user not found.";
+      return;
+    }
+
+    const displayName = twitterData.display_name;
+
+    const { data: variantIndex } = await client.rpc("claim_next_froge");
+
+    await client.from("froge_assignments").insert({
+      username,
+      display_name: displayName,
+      variant_index: variantIndex
+    });
+
+    result.innerText = `${displayName}, you got FROGE #${variantIndex} 🐸`;
+  }
+</script>
+
+</body>
+</html>
